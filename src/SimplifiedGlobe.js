@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import TiltedCard from './TiltedCard';
 
 const mockProjects = [
   { id: 1, title: 'Project 1', image: '/Images/1.jpg' },
@@ -22,6 +21,30 @@ const mockProjects = [
   { id: 17, title: 'Project 17', image: '/Images/17.jpg' },
   { id: 18, title: 'Project 18', image: '/Images/18.jpg' },
 ];
+
+const TiltedCard = ({ imageSrc, altText }) => {
+  return (
+    <div style={{
+      width: '100%',
+      maxWidth: '400px',
+      height: 'auto',
+      background: 'white',
+      borderRadius: '12px',
+      overflow: 'hidden',
+      boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+    }}>
+      <img 
+        src={imageSrc} 
+        alt={altText}
+        style={{
+          width: '100%',
+          height: 'auto',
+          display: 'block'
+        }}
+      />
+    </div>
+  );
+};
 
 const ThreeJSSphereGallery = () => {
   const mountRef = useRef(null);
@@ -286,11 +309,11 @@ const ThreeJSSphereGallery = () => {
         const elapsed = Date.now() - transitionRef.current.startTime;
         const progress = Math.min(elapsed / transitionRef.current.duration, 1);
         const eased = 1 - Math.pow(1 - progress, 3);
-        
+      
         camera.position.z = transitionRef.current.startZ + (transitionRef.current.targetZ - transitionRef.current.startZ) * eased;
         camera.fov = transitionRef.current.startFov + (transitionRef.current.targetFov - transitionRef.current.startFov) * eased;
         camera.updateProjectionMatrix();
-        
+      
         if (progress >= 1) {
           if (transitionRef.current.onComplete) {
             transitionRef.current.onComplete();
@@ -299,27 +322,29 @@ const ThreeJSSphereGallery = () => {
         }
       }
 
+      // Auto-rotation of the globe (scene) - always active
+      if (!isDraggingRef.current) {
+        autoRotationRef.current -= 0.005; // Right to left rotation
+      }
+      
+      // Apply base auto-rotation
+      scene.rotation.y = autoRotationRef.current;
+      
       if (isInsideRef.current) {
+        // Inside view - camera can look around
         cameraRotationRef.current.x += (targetCameraRotationRef.current.x - cameraRotationRef.current.x) * 0.05;
         cameraRotationRef.current.y += (targetCameraRotationRef.current.y - cameraRotationRef.current.y) * 0.05;
-        
         camera.rotation.x = cameraRotationRef.current.x;
         camera.rotation.y = cameraRotationRef.current.y;
-        
-        scene.rotation.x = 0;
-        scene.rotation.y = 0;
       } else {
+        // Outside view - user can manually rotate the globe
         rotationRef.current.x += (targetRotationRef.current.x - rotationRef.current.x) * 0.05;
         rotationRef.current.y += (targetRotationRef.current.y - rotationRef.current.y) * 0.05;
 
-        if (!isDraggingRef.current) {
-          autoRotationRef.current += 0.001;
-          targetRotationRef.current.y = autoRotationRef.current;
-        }
-
+        // Add manual rotation on top of auto-rotation
         scene.rotation.x = rotationRef.current.x;
-        scene.rotation.y = rotationRef.current.y;
-        
+        scene.rotation.y = autoRotationRef.current + rotationRef.current.y;
+      
         camera.rotation.x = 0;
         camera.rotation.y = 0;
       }
@@ -397,6 +422,10 @@ const ThreeJSSphereGallery = () => {
     const camera = cameraRef.current;
     const scene = sceneRef.current;
     if (camera && scene) {
+      // Reset manual rotation offset when entering
+      rotationRef.current = { x: 0, y: 0 };
+      targetRotationRef.current = { x: 0, y: 0 };
+      
       transitionRef.current = {
         startTime: Date.now(),
         duration: 1000,
@@ -406,9 +435,8 @@ const ThreeJSSphereGallery = () => {
         targetFov: 90,
         onComplete: () => {
           scene.rotation.x = 0;
-          scene.rotation.y = 0;
-          cameraRotationRef.current = { x: rotationRef.current.x, y: rotationRef.current.y };
-          targetCameraRotationRef.current = { x: rotationRef.current.x, y: rotationRef.current.y };
+          cameraRotationRef.current = { x: 0, y: 0 };
+          targetCameraRotationRef.current = { x: 0, y: 0 };
           scene.background = new THREE.Color(0xd3d3d3);
         }
       };
@@ -430,11 +458,11 @@ const ThreeJSSphereGallery = () => {
         startFov: camera.fov,
         targetFov: 75,
         onComplete: () => {
-          rotationRef.current = { x: cameraRotationRef.current.x, y: cameraRotationRef.current.y };
-          targetRotationRef.current = { x: cameraRotationRef.current.x, y: cameraRotationRef.current.y };
-          autoRotationRef.current = cameraRotationRef.current.y;
+          // Reset camera and manual rotation
           cameraRotationRef.current = { x: 0, y: 0 };
           targetCameraRotationRef.current = { x: 0, y: 0 };
+          rotationRef.current = { x: 0, y: 0 };
+          targetRotationRef.current = { x: 0, y: 0 };
           scene.background = new THREE.Color(0x1a2f42);
         }
       };
@@ -542,16 +570,6 @@ const ThreeJSSphereGallery = () => {
             <TiltedCard
               imageSrc={selectedProject.image}
               altText={selectedProject.title}
-              captionText=""
-              containerHeight="min(500px, 70vh)"
-              containerWidth="100%"
-              imageHeight="min(500px, 70vh)"
-              imageWidth="100%"
-              rotateAmplitude={12}
-              scaleOnHover={1.05}
-              showMobileWarning={false}
-              showTooltip={false}
-              displayOverlayContent={false}
             />
           </div>
         </>
